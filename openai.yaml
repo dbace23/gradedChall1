@@ -1,0 +1,272 @@
+openapi: 3.0.3
+info:
+  title: Employee Management API
+  version: 1.0.0
+  description: |
+    REST API for managing company employees (GC #1).
+    - Backed by MySQL
+    - Follows REST best practices
+    - Email must be unique
+    - name, email, phone are required
+
+servers:
+  - url: http://localhost:8080
+    description: Local dev
+  - url: https://YOUR-HEROKU-APP-URL
+    description: Production (Heroku)
+
+tags:
+  - name: Employees
+    description: Employee CRUD operations
+
+paths:
+  /employees:
+    get:
+      tags: [Employees]
+      summary: Get all employees (list view)
+      description: Returns all employees with **only id, name, and email**.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmployeeListItem'
+              examples:
+                sample:
+                  value:
+                    - { id: 1, name: "Halim", email: "halim@example.com" }
+                    - { id: 2, name: "Judy",  email: "judy@example.com" }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags: [Employees]
+      summary: Create a new employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeInput'
+            examples:
+              sample:
+                value: { name: "Alice", email: "alice@company.com", phone: "0812-0000-1111" }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageWithEmployee'
+              examples:
+                created:
+                  value:
+                    message: created successfully
+                    data:
+                      id: 10
+                      name: Alice
+                      email: alice@company.com
+                      phone: 0812-0000-1111
+                      created_at: 2025-10-20T12:34:56Z
+                      updated_at: 2025-10-20T12:34:56Z
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Conflict (email already exists)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                dupEmail:
+                  value: { error: "email must be unique" }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /employees/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+        description: Employee ID
+    get:
+      tags: [Employees]
+      summary: Get employee by ID
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+              examples:
+                sample:
+                  value:
+                    id: 1
+                    name: Halim
+                    email: halim@example.com
+                    phone: "0812-9999-0000"
+                    created_at: 2025-10-20T09:00:00Z
+                    updated_at: 2025-10-20T10:00:00Z
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              examples:
+                notFound:
+                  value: { message: "employee not found" }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      tags: [Employees]
+      summary: Update employee by ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeInput' }
+            examples:
+              sample:
+                value: { name: "Halim Updated", email: "halim@company.com", phone: "0812-3333-4444" }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageWithEmployee' }
+              examples:
+                updated:
+                  value:
+                    message: updated successfully
+                    data:
+                      id: 1
+                      name: Halim Updated
+                      email: halim@company.com
+                      phone: "0812-3333-4444"
+                      created_at: 2025-10-20T09:00:00Z
+                      updated_at: 2025-10-20T12:00:00Z
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              examples:
+                notFound:
+                  value: { message: "employee not found" }
+        '409':
+          description: Conflict (email already exists)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                dupEmail:
+                  value: { error: "email must be unique" }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags: [Employees]
+      summary: Delete employee by ID
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: deleted successfully }
+                  data:
+                    $ref: '#/components/schemas/Employee'
+              examples:
+                deleted:
+                  value:
+                    message: deleted successfully
+                    data:
+                      id: 1
+                      name: Halim
+                      email: halim@example.com
+                      phone: "0812-9999-0000"
+                      created_at: 2025-10-20T09:00:00Z
+                      updated_at: 2025-10-20T10:00:00Z
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              examples:
+                notFound:
+                  value: { message: "employee not found" }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  schemas:
+    EmployeeInput:
+      type: object
+      required: [name, email, phone]
+      properties:
+        name:  { type: string, minLength: 1, example: Alice }
+        email: { type: string, format: email, example: alice@company.com }
+        phone: { type: string, minLength: 1, example: "0812-0000-1111" }
+
+    Employee:
+      type: object
+      properties:
+        id:         { type: integer, format: int64 }
+        name:       { type: string }
+        email:      { type: string, format: email }
+        phone:      { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EmployeeListItem:
+      type: object
+      properties:
+        id:    { type: integer, format: int64 }
+        name:  { type: string }
+        email: { type: string, format: email }
+
+    Message:
+      type: object
+      properties:
+        message: { type: string }
+
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+
+    MessageWithEmployee:
+      type: object
+      properties:
+        message: { type: string }
+        data:
+          $ref: '#/components/schemas/Employee'
+
+  responses:
+    BadRequest:
+      description: Bad Request (validation / malformed JSON)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            missingField:
+              value: { error: "name, email, and phone are required" }
+            invalidJson:
+              value: { error: "invalid json" }
+
+    InternalError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            server:
+              value: { error: "internal server error" }
